@@ -44,7 +44,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 7px;margin:0 3px 0 8px;borde
 #lg small,#mn h3,kbd{font-family:Orbitron,Noto Sans JP,sans-serif}#lg small{font-weight:800}#kh{font-family:Noto Sans JP,sans-serif!important}
 @media(max-width:640px){#ov #lg h1{font-size:46px}}
 #rd{z-index:1;pointer-events:none;width:100%;height:100%}
-#rk,#rkOn{width:min(92vw,520px);background:#000a;border-radius:12px;padding:6px 14px 8px;font:600 13px Noto Sans JP,sans-serif;text-align:left;max-height:32vh;overflow:auto}#rk:empty,#rkOn:empty{display:none}#rk h3,#rkOn h3{margin:6px 0 3px;font:800 11px Orbitron,sans-serif;letter-spacing:.3em;color:#ff9a1a}
+#rk,#rkOn{width:min(92vw,520px);background:#000a;border-radius:12px;padding:6px 14px 8px;font:600 13px Noto Sans JP,sans-serif;text-align:left;max-height:32vh;overflow:auto}#rk:empty,#rkOn:empty{display:none}#rkOn{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);width:min(300px,30vw);max-height:60vh;z-index:6}@media(max-width:900px){#rkOn{position:static;width:min(92vw,520px)}}#rk h3,#rkOn h3{margin:6px 0 3px;font:800 11px Orbitron,sans-serif;letter-spacing:.3em;color:#ff9a1a}
 .rr{display:flex;gap:8px;padding:2px 4px;border-bottom:1px solid #fff2}.rr b{width:20px}.rr span{flex:1}.rr em{font-style:normal;color:#ffd27a}.rr.me{background:#ff9a1a44}.rr{animation:rin .4s both}@keyframes rin{from{opacity:0;transform:translateX(-14px)}}.rr b{width:26px}.rr.g0{background:linear-gradient(90deg,#ffd70066,#0000);font-weight:800}.rr.g1{background:linear-gradient(90deg,#c0c8d455,#0000)}.rr.g2{background:linear-gradient(90deg,#cd7f3255,#0000)}
 #mn section.rv{grid-column:1/-1}
 
@@ -214,7 +214,6 @@ function rs(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/inn
 const hemi=new THREE.HemisphereLight(0xdfeeff,0x55663f,.6);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d0,1.1),SO=new V3(-60,70,35);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);{const c=sun.shadow.camera;c.left=c.bottom=-50;c.right=c.top=50;c.near=1;c.far=260;}sun.shadow.bias=-.0005;sun.shadow.normalBias=.06;
 // ---- テクスチャ（全部プログラム生成）----
-//最近の若い子はこれだから
 function tex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;}
 const spk=(g,w,h,n,a)=>{for(let i=0;i<n;i++){g.fillStyle=rnd()<.5?`rgba(0,0,0,${rnd()*a})`:`rgba(255,255,255,${rnd()*a})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2);}};
 const tAsph=tex(256,512,(g,w,h)=>{g.fillStyle='#4b4b51';g.fillRect(0,0,w,h);spk(g,w,h,9000,.35);
@@ -1046,9 +1045,9 @@ const pnE=document.createElement('div');pnE.id='pnRow';pnE.style.cssText='displa
 pnE.innerHTML='<span>ランキング名</span><input id="pnIn" maxlength="10" style="width:150px;background:#1a2230;color:#fff;border:1px solid #fff3;border-radius:8px;padding:6px 8px;font:600 14px Noto Sans JP,sans-serif">';
 pnE.addEventListener('pointerdown',e=>e.stopPropagation());$('rk').before(pnE);{const pi=$('pnIn');pi.value=CFG.pn||'あなた';pi.addEventListener('input',()=>{CFG.pn=pi.value.trim().slice(0,10)||'あなた';saveCfg();});}
 // 世界ランキング（コース別タイム。Vercel の /api/ranking が無い環境では自動で無効）
-const COURSE=STAGE+'_'+SEED;let ONL=null;const onE=document.createElement('div');onE.id='rkOn';$('rk').after(onE);
-function onRender(){if(!ONL||!ONL.length){onE.innerHTML='';return;}onE.innerHTML='<h3>WORLD RANKING — '+esc(STN[STAGE]||STAGE)+(SEED?' #'+SEED:'')+'</h3>'+ONL.map((r,i)=>'<div class="rr'+(r.name===(CFG.pn||'あなた')?' me':'')+(i<3?' g'+i:'')+'"><b>'+(['🥇','🥈','🥉'][i]||i+1)+'</b>'+esc(r.name)+'<span>'+esc((CARS[r.car]?CARS[r.car].n:'').replace(/（.*/,''))+'</span><em>'+fmtT(r.time)+'</em></div>').join('');}
-async function onFetch(){try{const r=await fetch('/api/ranking?course='+encodeURIComponent(COURSE),{cache:'no-store'});if(!r.ok)return;ONL=(await r.json()).list||[];onRender();}catch(e){}}
+const COURSE=STAGE+'_'+SEED;let ONL=null,ONERR=0;const onE=document.createElement('div');onE.id='rkOn';$('rk').after(onE);
+function onRender(){const hd='<h3>WORLD RANKING — '+esc(STN[STAGE]||STAGE)+(SEED?' #'+SEED:'')+'</h3>';if(!ONL){onE.innerHTML=hd+'<div class="rr">'+(ONERR?'ランキングに接続できません':'読み込み中…')+'</div>';return;}onE.innerHTML=hd+ONL.map((r,i)=>'<div class="rr'+(r.name===(CFG.pn||'あなた')?' me':'')+(i<3?' g'+i:'')+'"><b>'+(['🥇','🥈','🥉'][i]||i+1)+'</b>'+esc(r.name)+'<span>'+esc((CARS[r.car]?CARS[r.car].n:'').replace(/（.*/,''))+'</span><em>'+fmtT(r.time)+'</em></div>').join('')+(ONL.length?'':'<div class="rr">まだ記録なし。1位を狙おう！</div>');}
+async function onFetch(){if(!ONL)onRender();try{const r=await fetch('/api/ranking?course='+encodeURIComponent(COURSE),{cache:'no-store'});if(!r.ok)throw 0;ONL=(await r.json()).list||[];ONERR=0;onRender();}catch(e){ONERR=1;if(!ONL)onRender();}}
 async function postOnline(win){if(!win||CFG.vs)return;try{const r=await fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({course:COURSE,name:CFG.pn||'あなた',time:+runT.toFixed(2),car:CFG.car})});if(r.ok){ONL=(await r.json()).list||ONL;onRender();}}catch(e){}}
 // 初期化（タイトルのボタン・キャリア表示）
 const bGar=document.createElement('button');bGar.id='bGar';bGar.type='button';bGar.textContent='🚗 ガレージ';
