@@ -340,7 +340,7 @@ const SEEDC=SEED||(STAGE=='mountain'?0:[...STAGE].reduce((a,c)=>(a*31+c.charCode
 function sample(s){s=Math.max(0,Math.min(L-.01,s));const i=Math.floor(s/ds),f=s/ds-i,a=P[i],b=P[i+1];
  return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,z:a.z+(b.z-a.z)*f,th:a.th+(b.th-a.th)*f,k:a.k};}
 function at(s,o){const p=sample(s),c=Math.max(0,Math.min(L-.01,s)),i=Math.floor(c/ds);return new V3(p.x-Math.sin(p.th)*o,p.y+rampH(i,c/ds-i,o),p.z+Math.cos(p.th)*o);}
-const gap=()=>false;
+const gap=()=>false;var NG=0,RAILS=[];
 function strip(oa,ob,ya,yb,vs,mat,skip){const pos=[],uv=[],idx=[];
  for(let i=0;i<R;i++){const p=P[i],a=oa(i),b=ob(i),sn=-Math.sin(p.th),cs=Math.cos(p.th),v=i*ds/vs;
   pos.push(p.x+sn*a,ya(i),p.z+cs*a,p.x+sn*b,yb(i),p.z+cs*b);uv.push(0,v,1,v);}
@@ -368,10 +368,10 @@ void main(){vec2 p=vec2(vUv.x*16.,vUv.y);
 
 // ガードレール
 const railMat=new THREE.MeshPhongMaterial({map:tRail,shininess:70,side:THREE.DoubleSide});
-for(const o of [-6.6,6.6])strip(()=>o,()=>o,i=>P[i].y+.35,i=>P[i].y+.95,4,railMat,gap);
+for(const o of [-6.6,6.6])RAILS.push(strip(()=>o,()=>o,i=>P[i].y+.35,i=>P[i].y+.95,4,railMat,gap));
 {const im=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,1.4,.18),new THREE.MeshLambertMaterial({color:0x777d85}),R),d=new THREE.Object3D();let n=0;
  for(let i=0;i<R;i+=2)for(const o of [-6.6,6.6]){if(gap(i))continue;const p=P[i];d.position.set(p.x-Math.sin(p.th)*o,p.y,p.z+Math.cos(p.th)*o);d.updateMatrix();im.setMatrixAt(n++,d.matrix);}
- im.count=n;scene.add(im);}
+ im.count=n;scene.add(im);RAILS.push(im);}
 // 峠の急カーブ：内側の擁壁と外側の反射式カーブ標識を少数インスタンスで配置。
 {const wall=new THREE.InstancedMesh(new THREE.BoxGeometry(.7,2.4,8),new THREE.MeshLambertMaterial({color:0x777b7e}),R),markTex=tex(64,32,(g,w,h)=>{g.fillStyle='#f3eee0';g.fillRect(0,0,w,h);g.strokeStyle='#d93422';g.lineWidth=12;for(let x=-20;x<w+30;x+=26){g.beginPath();g.moveTo(x,0);g.lineTo(x+22,h);g.stroke();}}),sign=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,1.8,1.9),new THREE.MeshLambertMaterial({map:markTex}),R),d=new THREE.Object3D();let wn=0,sn=0;
  for(let i=8;i<R-8;i+=2){const p=P[i];if(!inZ(i*ds-S0)||Math.abs(p.k)<.0065)continue;const inner=Math.sign(p.k)||1;
@@ -382,12 +382,12 @@ for(const o of [-6.6,6.6])strip(()=>o,()=>o,i=>P[i].y+.35,i=>P[i].y+.95,4,railMa
 const COINS=[];{const cm=new THREE.MeshStandardMaterial({color:0xffd21f,metalness:.35,roughness:.3});for(let i=0;i<34;i++){const cs=S0+260+i*((L-S0-520)/34);const q=sample(cs),m=new THREE.Mesh(new THREE.TorusGeometry(.34,.10,8,18),cm.clone());m.position.set(q.x,q.y+1.35,q.z);m.rotation.x=Math.PI/2;m.userData={s:cs,got:false};scene.add(m);COINS.push(m);}}
 // ジャンプ台（ガードレールは途切れない。ここからだけ外の世界へ飛び出せる）
 const RMS=new Int8Array(R),RMU=new Float32Array(R),RMP=[];
-{let i=70,k=0;while(i<R-30){let ok=true;for(let j=0;j<9&&ok;j++)if(Math.abs(P[i+j].k)>.0032)ok=false;
- if(ok){const sd=1;k++;RMP.push({i,sd});for(let j=0;j<9;j++){RMS[i+j]=sd;RMU[i+j]=j/8;}i+=55;}else i+=2;}}
-const rampH=(i,t,o)=>{const sd=RMS[i];if(!sd)return 0;const w=Math.min(1,(o*sd-2.5)/3.5);if(w<=0)return 0;const u=RMU[i]+t/8,tp=Math.max(0,Math.min(1,Math.sin(Math.PI*u)*2.4));return .55*w*w*tp;};
+{let i=50,k=0;while(false){let ok=true;for(let j=0;j<9&&ok;j++)if(Math.abs(P[i+j].k)>.0042)ok=false;
+ if(ok){const sd=1;k++;RMP.push({i,sd});for(let j=0;j<9;j++){RMS[i+j]=sd;RMU[i+j]=j/8;}i+=36;}else i+=2;}}
+const rampH=(i,t,o)=>{if(!RMS[i])return 0;const u=RMU[i]+t/8,edge=Math.max(0,Math.min(1,(6-Math.abs(o))/1.4)),tp=Math.max(0,Math.sin(Math.PI*u));return .9*edge*tp;};
 {const tR=tex(64,64,(g,w,h)=>{for(let y=0;y<8;y++){g.fillStyle=y%2?'#f2c200':'#1a1a1a';g.fillRect(0,y*8,w,8);}}),mR=new THREE.MeshLambertMaterial({map:tR,side:THREE.DoubleSide});
  for(const rp of RMP){const pp=[],uu=[],ix=[],NJ=9,NM=7;
-  for(let j=0;j<NJ;j++)for(let m=0;m<NM;m++){const i=rp.i+j,p=P[i],o=rp.sd*(2.5+3.5*m/(NM-1));pp.push(p.x-Math.sin(p.th)*o,p.y+.07+rampH(i,0,o),p.z+Math.cos(p.th)*o);uu.push(m/(NM-1)*2,j*.5);}
+  for(let j=0;j<NJ;j++)for(let m=0;m<NM;m++){const i=rp.i+j,p=P[i],o=-6+12*m/(NM-1);pp.push(p.x-Math.sin(p.th)*o,p.y+.07+rampH(i,0,o),p.z+Math.cos(p.th)*o);uu.push(m/(NM-1)*2,j*.5);}
   for(let j=0;j<NJ-1;j++)for(let m=0;m<NM-1;m++){const a=j*NM+m,b=a+NM;ix.push(a,a+1,b,a+1,b+1,b);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uu,2));g.setIndex(ix);g.computeVertexNormals();scene.add(new THREE.Mesh(g,mR));
   gate((rp.i-14)*ds,0x00d0ff,0x00d0ff,7);}}
@@ -778,7 +778,7 @@ function locate(px,pz,h){let bd=1e9,bi=h,bt=0;
   const qx=a.x+dx*t-px,qz=a.z+dz*t-pz,d=qx*qx+qz*qz;if(d<bd){bd=d;bi=i;bt=t;}}
  const a=P[bi],b=P[bi+1],th=a.th+(b.th-a.th)*bt,cx=a.x+(b.x-a.x)*bt,cz=a.z+(b.z-a.z)*bt,o=-(px-cx)*Math.sin(th)+(pz-cz)*Math.cos(th);
  const y=Math.abs(o)<=6?gH(bi,bt,o,a,b):terrainAtWorld(px,pz);return{i:bi,s:(bi+bt)*ds,o,y,th};}
-function reset(){COINS.forEach(c=>{c.userData.got=false;c.visible=true;});CLOUDS.forEach(c=>c.sprites.forEach(sp=>sp.visible=false));cloudFog.style.opacity='0';scene.fog.near=CLOUD_BASE.near;scene.fog.far=CLOUD_BASE.far;scene.fog.color.copy(CLOUD_BASE.color);NOS=0;const i0=S0/ds;hint=i0;pos.set(P[i0].x,P[i0].y+.65,P[i0].z);psi=P[i0].th;camYaw=psi;vel.set(0,0,0);yawR=0;st=0;s=S0;nUp.set(0,1,0);out=false;dSc=0;dT=0;skN=skI=0;skM.count=0;tot=0;dmg=wearOf(CFG.car);runT=0;nextRec=0;REC=[];restoreParts();dfResetAll();gearM=1;BC.setHex(pcol());dmgVis();wreck=0;wrT=0;stuckT=misT=railRecoverT=0;pull=Math.random()<.5?1:-1;AOR=0;fPl=0;npcInit();cdPk=-99;cdSl=0;cdZ=-1;cdSf=-1;cdFin=0;}
+function reset(){COINS.forEach(c=>{c.userData.got=false;c.visible=true;});CLOUDS.forEach(c=>c.sprites.forEach(sp=>sp.visible=false));cloudFog.style.opacity='0';scene.fog.near=CLOUD_BASE.near;scene.fog.far=CLOUD_BASE.far;scene.fog.color.copy(CLOUD_BASE.color);NOS=0;const i0=S0/ds;hint=i0;pos.set(P[i0].x,P[i0].y+.65,P[i0].z);psi=P[i0].th;camYaw=psi;vel.set(0,0,0);yawR=0;st=0;s=S0;nUp.set(0,1,0);out=false;dSc=0;dT=0;skN=skI=0;skM.count=0;tot=0;dmg=wearOf(CFG.car);runT=0;nextRec=0;REC=[];restoreParts();dfResetAll();gearM=1;BC.setHex(pcol());dmgVis();wreck=0;wrT=0;stuckT=misT=railRecoverT=jumpCD=0;pull=Math.random()<.5?1:-1;AOR=0;fPl=0;npcInit();cdPk=-99;cdSl=0;cdZ=-1;cdSf=-1;cdFin=0;}
 
 const SGR=[1.12,.9,.76,.82],SMC=[0xffffff,0xb09a78,0x6b4f35,0xf2f6fa],fmtT=t=>{const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(1).padStart(4,'0')};
 const CARS=[{n:'紅蓮ランナー・R4',col:0xd8231a,pw:1,gr:1,top:1,br:1,sl:1,ov:1,steer:1,ep:1},{n:'蒼閃ドリフター・FR',col:0x1769e0,pw:1,gr:.9,top:1.02,br:.95,sl:.7,ov:1.2,steer:1.1,ep:.8},{n:'イエロージャッカル・L',col:0xf2c200,pw:.88,gr:1.1,top:.93,br:1.15,sl:1.1,ov:.95,steer:1.2,ep:1.25},{n:'黒曜モンスター・GT',col:0x20252b,pw:1.28,gr:.95,top:1.1,br:.9,sl:.9,ov:1.1,steer:.95,ep:.7},{n:'ホワイトキャラバン・X',col:0xf2f2f2,pw:1,gr:.9,top:.5,br:1,sl:.8,ov:.8,steer:1.1,ep:1.1,ty:3,dy:1.9,acc:1.7,bk:6.5,gm:.36,wb:6,tw:2.3,hl:5.3,hw:1.3,cr:1.7,dm:.45,rl:2.4},{n:'こがねワークス・K',col:0xf2c200,pw:1,gr:1.05,top:.52,br:1,sl:1,ov:.95,steer:1.1,ep:1.2,ty:2,dy:1.05,acc:3,bk:8,gm:.5,wb:2.4,tw:1.4,hl:1.95,hw:.8,cr:.9,dm:1.3,rl:1.5},{n:'グリーンホーク・トラック',col:0x2e7d32,pw:1,gr:.95,top:.48,br:1,sl:.85,ov:.9,steer:1,ep:1,ty:0,dy:1.6,acc:2.2,bk:6.5,gm:.4,wb:5,tw:2.2,hl:4.3,hw:1.25,cr:1.5,dm:.55,rl:2},
@@ -1046,7 +1046,7 @@ function updateRainReflection(){if(!rainReflectionActive()||state!=='play'||docu
 const tt=document.createElement('div');tt.style.cssText='position:fixed;left:0;right:0;bottom:30%;text-align:center;font:800 28px Orbitron,Noto Sans JP,sans-serif;color:#fff;text-shadow:0 2px 8px #000;z-index:4;pointer-events:none;transition:opacity .5s;opacity:0';document.body.appendChild(tt);let ttT=0;
 function toast(x){tt.textContent=x;tt.style.opacity=1;clearTimeout(ttT);ttT=setTimeout(()=>tt.style.opacity=0,1100);}
 // NPC（AI・ダメージ・爆発・ランキング）
-let mmF=0,NPCN=5,VSI=0,NA=[],pO=0,pV=0,AOR=0,wreck=0,wrT=0,expl=0,vPX=0,vPZ=0,hornT=0,stuckT=0,misT=0,railRecoverT=0,pull=1,fPl=0,fI=0,stT=0;
+let mmF=0,NPCN=5,VSI=0,NA=[],pO=0,pV=0,AOR=0,wreck=0,wrT=0,expl=0,vPX=0,vPZ=0,hornT=0,stuckT=0,misT=0,railRecoverT=0,jumpCD=0,pull=1,fPl=0,fI=0,stT=0;
 const NDEB=[],fire=[],SURFV=[1,.9,.78,.7],nb0=new V3(),nb1=new V3(),nb2=new V3(),MX2=new THREE.Matrix4(),UP=new V3(0,1,0),ZA=new V3(0,0,1),tmQ=new THREE.Quaternion();
 const fireL={userData:{t:0},position:new V3(),intensity:0};
 {const t=tex(64,64,g=>{const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,240,160,1)');gr.addColorStop(.4,'rgba(255,120,20,.8)');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
@@ -1350,7 +1350,7 @@ pnE.addEventListener('pointerdown',e=>e.stopPropagation());$('rk').before(pnE);{
 const COURSE=STAGE+'_'+SEED;let ONL=null,ONERR=0;const onE=document.createElement('div');onE.id='rkOn';$('rk').after(onE);
 function onRender(){const hd='<h3>WORLD RANKING — '+esc(STN[STAGE]||STAGE)+(SEED?' #'+SEED:'')+'</h3>';if(!ONL){onE.innerHTML=hd+'<div class="rr">'+(ONERR?'ランキングに接続できません':'読み込み中…')+'</div>';return;}onE.innerHTML=hd+ONL.map((r,i)=>'<div class="rr'+(r.name===(CFG.pn||'あなた')?' me':'')+(i<3?' g'+i:'')+'"><b>'+(['🥇','🥈','🥉'][i]||i+1)+'</b>'+esc(r.name)+'<span>'+esc((CARS[r.car]?CARS[r.car].n:'').replace(/（.*/,''))+'</span><em>'+fmtT(r.time)+'</em></div>').join('')+(ONL.length?'':'<div class="rr">まだ記録なし。1位を狙おう！</div>');}
 async function onFetch(){if(!ONL)onRender();try{const r=await fetch('/api/ranking?course='+encodeURIComponent(COURSE),{cache:'no-store'});if(!r.ok)throw 0;ONL=(await r.json()).list||[];ONERR=0;onRender();}catch(e){ONERR=1;if(!ONL)onRender();}}
-async function postOnline(win){if(!win||CFG.vs)return;try{const r=await fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({course:COURSE,name:CFG.pn||'あなた',time:+runT.toFixed(2),car:CFG.car})});if(r.ok){ONL=(await r.json()).list||ONL;onRender();}}catch(e){}}
+async function postOnline(win,tm){if(!win||CFG.vs||NG)return;try{const r=await fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({course:COURSE,name:CFG.pn||'あなた',pid:CFG.pid,time:tm==null?+runT.toFixed(2):tm,car:CFG.car})});if(r.ok){ONL=(await r.json()).list||ONL;onRender();}}catch(e){}}
 // 初期化（タイトルのボタン・キャリア表示）
 const bGar=document.createElement('button');bGar.id='bGar';bGar.type='button';bGar.textContent='🚗 ガレージ';
 const bCar=document.createElement('button');bCar.id='bCar';bCar.type='button';
@@ -1366,7 +1366,7 @@ const CFGVOL=0;
 
 applyEnv();applyCar();bindMenu();
 reset();showRank(null,loadRec(),-1);
-function repairPrompt(){const a=$('repairAlert');$('repairText').textContent='現在の車はダメージ '+Math.round(wearOf(CFG.car))+'%。出走前に修理が必要です。ガレージで50Gで修理してください。';a.style.display='grid';}function go(vs){if(state!='play'&&state!='pause'&&wearOf(CFG.car)>=80){repairPrompt();return;}snd();if(au&&au.state=='suspended')au.resume();if(state=='play'||state=='pause')return;try{document.activeElement.blur();speechSynthesis.cancel()}catch(e){}CFG.vs=vs===1?1:0;setAirTouch(!!(CAR&&CAR.fly));saveCfg();raceRewardPaid=false;reset();state='play';time=60;lastCp=0;CD=3.6;lastRk=0;LCH=0;$('ov').style.display='none';document.body.classList.add('playing');}
+function repairPrompt(){const a=$('repairAlert');$('repairText').textContent='現在の車はダメージ '+Math.round(wearOf(CFG.car))+'%。出走前に修理が必要です。ガレージで50Gで修理してください。';a.style.display='grid';}function go(vs,ng){if(state!='play'&&state!='pause'&&wearOf(CFG.car)>=80){repairPrompt();return;}snd();if(au&&au.state=='suspended')au.resume();if(state=='play'||state=='pause')return;try{document.activeElement.blur();speechSynthesis.cancel()}catch(e){}CFG.vs=vs===1?1:0;NG=ng?1:0;RAILS.forEach(m=>m.visible=!NG);setAirTouch(!!(CAR&&CAR.fly));saveCfg();raceRewardPaid=false;reset();state='play';time=60;lastCp=0;CD=3.6;lastRk=0;LCH=0;$('ov').style.display='none';document.body.classList.add('playing');}
 
 const tutorialPages=[['出走前の設定','天候・雨量・雨の反射・対向車・交通量・ライバル数を選べます。反射ONは少し重くなります。大雨は滑りやすいため、初めてなら晴れか小雨がおすすめです。'],['基本操作','↑ / W でアクセル、↓ / S でブレーキ、← → / A D でハンドル。まずはアクセルを踏んで道に沿って走ろう。'],['曲がり方','カーブでは早めに減速。強く曲がりすぎると滑るので、少しずつハンドルを切ろう。アシストは初期設定で強めです。'],['復帰と補助','コース外やガードレール付近で動けなくなったら R キーで道路中央に復帰。ニトロは N、視点変更は C、ポーズは Esc。'],['スタート','設定はいつでも変更できます。シード0000固定で同じコースを走ります。READY? STARTを押すとレース開始！']];let tutPage=0,tutPending=false;
 function tutSync(){ $('tutWx').value=CFG.wx;$('tutRain').value=String(CFG.rainLv??1);$('tutRainRow').style.display=CFG.wx==='rain'?'flex':'none';$('tutRfl').value=String(CFG.rfl??0);$('tutRfl').disabled=CFG.wx!=='rain';$('tutOpp').checked=!!CFG.opp;$('tutTraffic').value=CFG.tk;$('tutTrafficVal').textContent=CFG.tk;$('tutRivals').value=CFG.nc;$('tutRivalsVal').textContent=CFG.nc;$('tutDm').value=CFG.dm; }
@@ -1375,6 +1375,38 @@ function showTutorial(i){tutPage=i;if(i===0)tutSync();$('tutCfg').style.display=
 function startTut(){if(wearOf(CFG.car)>=80){repairPrompt();return;}tutPending=true;showTutorial(0);}
 function finishTut(){tutApply();$('tut').style.display='none';tutPending=false;go(0);}
 ['tutWx','tutRain','tutRfl','tutOpp','tutTraffic','tutRivals','tutDm'].forEach(id=>$(id).addEventListener('input',tutApply));['tutWx','tutRain','tutRfl','tutOpp','tutDm'].forEach(id=>$(id).addEventListener('change',tutApply));$('tutorialStart').addEventListener('pointerdown',e=>{e.preventDefault();startTut();});$('tutNext').addEventListener('pointerdown',e=>{e.preventDefault();if(tutPage<tutorialPages.length-1)showTutorial(tutPage+1);else finishTut();});$('tutSkip').addEventListener('pointerdown',e=>{e.preventDefault();finishTut();});
+
+// ===== ゲーム開始メニュー / ランキング名 / ランキング送信確認 =====
+(()=>{
+ const st=document.createElement('style');st.textContent='#bPlay,#bDirect,#tutorialStart,#bVs{display:none!important}#bStart{width:min(78vw,340px);padding:14px 0;border:0;border-radius:12px;cursor:pointer;font:900 20px Noto Sans JP,sans-serif;color:#fff;background:linear-gradient(90deg,#ff9a1a,#ff3a24);animation:pl 1.6s ease-in-out infinite}.mdl{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:#070b10dd;padding:18px;color:#fff}.mdl .box{box-sizing:border-box;width:min(92vw,420px);padding:22px;background:#101722;border:1px solid #ff9a1a;border-radius:16px;text-align:center;display:flex;flex-direction:column;gap:10px}.mdl h2{font:900 22px Noto Sans JP,sans-serif;color:#ffd27a;margin:0}.mdl p{font:600 13px/1.6 Noto Sans JP,sans-serif;margin:0;color:#dce5ef}.mdl button{padding:12px 10px;border:0;border-radius:10px;background:#ff7a1a;color:#fff;font:800 15px Noto Sans JP,sans-serif;cursor:pointer}.mdl button.sub{background:#2a3444}.mdl input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #fff4;border-radius:8px;background:#1a2230;color:#fff;font:700 16px Noto Sans JP,sans-serif;text-align:center}';document.head.append(st);
+ const mk=(id,h)=>{const d=document.createElement('div');d.id=id;d.className='mdl';d.innerHTML='<div class="box">'+h+'</div>';d.addEventListener('pointerdown',e=>e.stopPropagation());document.body.append(d);return d;};
+ const tap=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();fn();});
+ const gm=mk('gmSel','<h2>ゲーム開始</h2><p>ゲームの種類を選んでください</p><button id="gmVs" type="button"></button><button id="gmNg" type="button">🚧 ガードレールを消してゲームをSTART</button><button id="gmTut" type="button">📘 チュートリアルからスタート</button><button id="gmDir" type="button">⚡ チュートリアルなしでSTART</button><button id="gmCx" class="sub" type="button">戻る</button>');
+ const bS=document.createElement('button');bS.id='bStart';bS.type='button';bS.textContent='▶ ゲーム開始';$('bSet').before(bS);
+ tap(bS,()=>{vsLabel();$('gmVs').textContent=bVs.textContent;gm.style.display='grid';});
+ const hide=()=>{gm.style.display='none';};
+ tap($('gmCx'),hide);
+ tap($('gmVs'),()=>{hide();go(1);});
+ tap($('gmNg'),()=>{hide();go(0,1);});
+ tap($('gmTut'),()=>{hide();startTut();});
+ tap($('gmDir'),()=>{hide();if(wearOf(CFG.car)>=80)repairPrompt();else go(0);});
+ // 名前
+ const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');
+ if(!CFG.pid){CFG.pid=rid();saveCfg();}
+ const cleanN=v=>(v||'').replace(/[\u0000-\u001f\t]/g,'').trim().slice(0,10);
+ const syncIn=()=>{const pi=$('pnIn');if(pi)pi.value=CFG.pn||'あなた';};
+ const renameAll=()=>{if(CFG.pn&&CFG.pnSet)fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'rename',pid:CFG.pid,name:CFG.pn})}).then(()=>{ONL=null;onFetch();}).catch(()=>{});};
+ {const pi=$('pnIn');let tm;pi.addEventListener('input',()=>{CFG.pnSet=1;saveCfg();clearTimeout(tm);tm=setTimeout(renameAll,900);});}
+ const nm=mk('nmAsk','<h2>ランキング名を決めよう</h2><p>世界ランキングに表示される名前です（10文字まで）。後からタイトルで変更でき、変更すると他のコースの記録の名前もまとめて変わります。</p><input id="nmIn" maxlength="10" placeholder="名前"><button id="nmOk" type="button">決定</button>');
+ tap($('nmOk'),()=>{CFG.pn=cleanN($('nmIn').value)||'あなた';CFG.pnSet=1;saveCfg();syncIn();nm.style.display='none';});
+ if(!CFG.pnSet){$('nmIn').value=CFG.pn&&CFG.pn!=='あなた'?CFG.pn:'';nm.style.display='grid';}
+ // ランキング送信確認
+ const rp=mk('rkAsk','<h2>世界ランキングに送る？</h2><p id="rpT"></p><input id="rpIn" maxlength="10" placeholder="名前"><p>名前を変えると、他のコースの記録の名前もまとめて変わります。</p><button id="rpSend" type="button">送信する</button><button id="rpNo" class="sub" type="button">送らない</button>');
+ let rpTime=0;
+ window.askPost=(win,t)=>{if(!win||CFG.vs||NG)return;rpTime=t;$('rpT').textContent='タイム '+fmtT(t)+'（'+(STN[STAGE]||STAGE)+'）';$('rpIn').value=CFG.pn||'あなた';setTimeout(()=>{rp.style.display='grid';},500);};
+ tap($('rpNo'),()=>{rp.style.display='none';});
+ tap($('rpSend'),()=>{CFG.pn=cleanN($('rpIn').value)||'あなた';CFG.pnSet=1;saveCfg();syncIn();rp.style.display='none';postOnline(true,rpTime);});
+})();
 $('repairClose').addEventListener('pointerdown',()=>{$('repairAlert').style.display='none';});$('repairGo').addEventListener('pointerdown',()=>{$('repairAlert').style.display='none';grE.style.display='flex';grRender();});
 const resetBtn=document.createElement('button');resetBtn.id='resetData';resetBtn.type='button';resetBtn.textContent='🗑 データリセット';$('bSet').after(resetBtn);resetBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(confirm('保存データ、記録、設定をすべてリセットします。よろしいですか？')){['mr_save_v1','mr4Cfg','mr3Best','mr_rankall_v1'].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>/^mr[456]G_|^mr5Rk_/.test(k)).forEach(k=>localStorage.removeItem(k));location.hash='s=mountain&seed=0&f=auto';location.reload();}});
 function end(msg,win){state='over';const d=Math.max(0,s-S0);let ex='';if(win)fPl=runT;
@@ -1382,7 +1414,7 @@ function end(msg,win){state='over';const d=Math.max(0,s-S0);let ex='';if(win)fPl
  if(d>best){best=d;try{localStorage.setItem('mr3Best',best)}catch(e){}}
  const rows=standings(),me=rows.findIndex(r=>r.pl)+1;let rec=loadRec();
  if(win){rec.push({t:+runT.toFixed(2),r:me,n:NPCN,c:CFG.car});rec.sort((a,b)=>a.t-b.t);rec=rec.slice(0,5);try{localStorage.setItem(RK,JSON.stringify(rec))}catch(e){}}
- postOnline(win);ex+=vsRec(win,rows,me)+rankAdd(win,rows,me,d);resultScreen(msg,win,rows,me,ex,d);
+ askPost(win,+runT.toFixed(2));ex+=vsRec(win,rows,me)+rankAdd(win,rows,me,d);resultScreen(msg,win,rows,me,ex,d);
  showRank(rows,rec,win?+runT.toFixed(2):-1);$('ov').classList.remove('set');$('ov').style.display='flex';}
 function phys(dt){if(CAR&&CAR.fly){if(state!='play'||CD>0){vel.set(0,0,0);return;}
   const climb=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0),forward=keys.KeyW?1:0,back=keys.KeyS?1:0,airLv=((SAVE.up[CFG.car]||{}).aero||0),climbRate=14+airLv*3;
@@ -1399,6 +1431,7 @@ function phys(dt){if(CAR&&CAR.fly){if(state!='play'||CD>0){vel.set(0,0,0);return
   hint=q0.i;s=q0.s;pO=q0.o;pV=Math.hypot(vel.x,vel.z);
   COINS.forEach(c=>{const magnet=ACTIVE_KIT.magnet>0;if(!c.userData.got&&Math.hypot(pos.x-c.position.x,pos.z-c.position.z)<(magnet?24:3.2)&&Math.abs(pos.y-c.position.y)<(magnet?110:4)){c.userData.got=true;c.visible=false;SAVE.gold+=100;SAVE.coins=(SAVE.coins||0)+1;saveS();toast('🪙 コイン +100G');}});
   grounded=false;out=true;return;}
+ jumpCD=Math.max(0,jumpCD-dt);
 if(CD>0){if(keys.ArrowUp||keys.KeyW)LCH=Math.min(1,LCH+dt*.8);else LCH=Math.max(0,LCH-dt*.4);vel.set(0,0,0);return;}
  const LK=(wreck||CD>0)?1:0,up=!LK&&(keys.ArrowUp||keys.KeyW),dn=!LK&&(keys.ArrowDown||keys.KeyS),hb=!LK&&(keys.ShiftLeft||keys.ShiftRight||keys.KeyX),sg0=LK?0:(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
  const sg=stuckT>0?st:Math.max(-1,Math.min(1,sg0+pull*Math.max(0,dmg-25)/75*.45*[0,.3,1][CFG.sy==null?1:CFG.sy]));st+=(sg-st)*Math.min(1,dt*((dmg>55?3.5:7)-1.2*(CFG.sa||0)*Math.min(1,Math.abs(vfw)/30)));
@@ -1408,7 +1441,7 @@ if(CD>0){if(keys.ArrowUp||keys.KeyW)LCH=Math.min(1,LCH+dt*.8);else LCH=Math.max(
  if(n.y<0)n.negate();nUp.lerp(n,.5).normalize();
  const ride=.62,h=(pos.y-gs)*n.y;grounded=h<ride+.08;let sl=false;if(grounded&&!wasG&&vel.y<-5){burst('lowpass',220,.3,Math.min(.5,-vel.y*.04));shake=Math.max(shake,.15);}wasG=grounded;
  vel.y-=17.5*dt; if(!grounded&&vel.y>0)vel.y=Math.min(vel.y,7.5);
- const q0=locate(pos.x,pos.z,hint),off=Math.abs(q0.o)>6.2;SFc=SF[q0.i];OFFc=off;
+ const q0=locate(pos.x,pos.z,hint),off=Math.abs(q0.o)>6.2,rampT=q0.s/ds-q0.i;if(grounded&&jumpCD<=0&&RMS[q0.i]&&rampH(q0.i,rampT,q0.o)>.65&&Math.hypot(vel.x,vel.z)>11){jumpCD=2.2;vel.y=Math.max(vel.y,7.5);pos.y=Math.max(pos.y,gs+ride+.2);grounded=false;out=true;toast('🚀 ジャンプ台！');}SFc=SF[q0.i];OFFc=off;
  if(grounded){
   let an=(ride-h)*220-vel.dot(n)*20;if(an<0)an=0;vel.addScaledVector(n,an*dt);
   if(h<.25){pos.addScaledVector(n,.25-h);const q=vel.dot(n);if(q<0)vel.addScaledVector(n,-q);}
@@ -1433,11 +1466,11 @@ if(CD>0){if(keys.ArrowUp||keys.KeyW)LCH=Math.min(1,LCH+dt*.8);else LCH=Math.max(
  if(off&&grounded&&n.y<.78){const hl=Math.hypot(n.x,n.z);if(hl>.01){const ux=n.x/hl,uz=n.z/hl,vin=-(vel.x*ux+vel.z*uz);if(vin>0){vel.x+=ux*vin*1.2;vel.z+=uz*vin*1.2;pos.x+=ux*.12;pos.z+=uz*.12;shake=Math.max(shake,.2);if(vin>5)hurt((vin-4)*1.5);}}}
  if(out)for(const mt of nearbyMountains(pos.x,pos.z)){const dx=pos.x-mt.x,dz=pos.z-mt.z,hh=pos.y+75;if(hh>mt.h||Math.abs(dx)>mt.r+8||Math.abs(dz)>mt.r+8)continue;const rr=mt.r*(mt.t+(1-mt.t)*(1-hh/mt.h))*.92+(CAR.cr||1.1),d2=dx*dx+dz*dz;if(d2<rr*rr){const d=Math.sqrt(d2)||.01,vn=(vel.x*dx+vel.z*dz)/d;pos.x+=dx/d*(rr-d);pos.z+=dz/d*(rr-d);if(vn<0){vel.x-=dx/d*vn*1.2;vel.z-=dz/d*vn*1.2;if(vn<-4)hurt((-vn-3)*2.2);}shake=Math.max(shake,.3);}}
  const q=locate(pos.x,pos.z,hint);hint=q.i;s=q.s;pO=q.o;pV=Math.hypot(vel.x,vel.z);
- if(!out&&Math.abs(q.o)>4.8&&(pV<7||nUp.y<.5))railRecoverT+=dt;else railRecoverT=Math.max(0,railRecoverT-dt*2);if(railRecoverT>1.15){const p=sample(q.s),side=Math.sign(q.o)||1;pos.set(p.x-Math.sin(p.th)*side*3.6,p.y+.68,p.z+Math.cos(p.th)*side*3.6);psi=p.th;vel.set(0,0,0);yawR=0;nUp.set(0,1,0);out=false;railRecoverT=0;toast('↩ ガードレール際から道路へ復帰');}
- if(Math.abs(q.o)>5.5&&Math.abs(q.o)<12&&pV<28&&!out){pos.x+=(sample(q.s).x-pos.x)*Math.min(1,dt*1.35);pos.z+=(sample(q.s).z-pos.z)*Math.min(1,dt*1.35);vel.multiplyScalar(Math.exp(-dt*.7));}if(Math.abs(q.o)<=5.5)out=false;else if(!out&&RMS[q.i]&&RMS[q.i]*q.o>0&&pos.y-P[q.i].y>.8){out=true;toast('🚀 外の世界へ！');}
- const lim=out?150:4.9;
+ if(!NG&&!out&&Math.abs(q.o)>5.25&&(pV<4.5||nUp.y<.45))railRecoverT+=dt;else railRecoverT=Math.max(0,railRecoverT-dt*2);if(railRecoverT>.9){const p=sample(q.s),side=Math.sign(q.o)||1,along=vel.x*Math.cos(p.th)+vel.z*Math.sin(p.th);pos.set(p.x-Math.sin(p.th)*side*3.1,p.y+.68,p.z+Math.cos(p.th)*side*3.1);psi=p.th;vel.set(Math.cos(p.th)*along*.65,0,Math.sin(p.th)*along*.65);yawR=0;nUp.set(0,1,0);out=false;railRecoverT=0;toast('↩ ガードレール際から道路へ復帰');}
+ if(!NG&&Math.abs(q.o)>5.15&&Math.abs(q.o)<12&&!out){const side=Math.sign(q.o),ex=-Math.sin(q.th),ez=Math.cos(q.th),target=side*4.15,shift=(target-q.o)*Math.min(1,dt*3.2);pos.x+=ex*shift;pos.z+=ez*shift;const vr=vel.x*ex+vel.z*ez;if(vr*side>0){vel.x-=ex*vr*1.15;vel.z-=ez*vr*1.15;}}if(Math.abs(q.o)<=5.5&&grounded)out=false;else if(!out&&RMS[q.i]&&RMS[q.i]*q.o>0&&pos.y-P[q.i].y>.8){out=true;toast('🚀 外の世界へ！');}
+ if(NG&&Math.abs(q.o)>5.5)out=true;const lim=out?150:5.25;
  if(Math.abs(q.o)>lim){const sg2=Math.sign(q.o),ex=-Math.sin(q.th),ez=Math.cos(q.th),ov=Math.abs(q.o)-lim;pos.x-=ex*sg2*ov;pos.z-=ez*sg2*ov;
-  const vr=vel.x*ex+vel.z*ez;if(vr*sg2>0){vel.x-=ex*vr*1.3;vel.z-=ez*vr*1.3;vel.multiplyScalar(Math.pow(.55,dt));if(Math.abs(vr)>5){vel.multiplyScalar(.9);shake=.4;hurt((Math.abs(vr)-4)*1.8);}else shake=.15;}
+  const vr=vel.x*ex+vel.z*ez;if(vr*sg2>0){vel.x-=ex*vr*1.3;vel.z-=ez*vr*1.3;if(Math.abs(vr)>5){shake=.4;hurt((Math.abs(vr)-4)*1.8);}else shake=.15;}
   yawR*=.9;psi+=angD(q.th,psi)*dt*2;}
  for(let k=Math.max(0,q.i-3);k<=Math.min(R-1,q.i+3);k++)for(const t of TR[k]){const dx=pos.x-t[0],dz=pos.z-t[1],d2=dx*dx+dz*dz,r=t[2]+(CAR.cr||1.1);
   if(d2<r*r){const d=Math.sqrt(d2)||.01,vn=(vel.x*dx+vel.z*dz)/d;pos.x+=dx/d*(r-d);pos.z+=dz/d*(r-d);if(vn<0){vel.x-=dx/d*vn*1.2;vel.z-=dz/d*vn*1.2;}if(vn<-4)hurt((-vn-3)*2.2);vel.multiplyScalar(.85);shake=.3;}}
