@@ -2,6 +2,7 @@
 // コースごとのクリアタイム世界ランキング（タイムが小さいほど上位）
 // 必要な環境変数（Vercel の Storage で Upstash Redis を接続すると自動で入ります）
 //   KV_REST_API_URL / KV_REST_API_TOKEN  または  UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN
+// ADOMINで一応はいれるようにした
 
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
