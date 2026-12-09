@@ -42,6 +42,37 @@ async function renameAll(pid, name) {
   }
 }
 
+// 同じ pid の記録を全コースから削除する
+async function resetAll(pid) {
+  let cur = '0';
+  for (let n = 0; n < 50; n++) {
+    const [r] = await redis([['SCAN', cur, 'MATCH', 'rank:*', 'COUNT', 200]]);
+    cur = String(r[0]);
+    for (const key of r[1]) {
+      const [flat] = await redis([['ZRANGE', key, 0, -1]]);
+      const cmds = flat.filter((m) => m.split('\t')[2] === pid).map((m) => ['ZREM', key, m]);
+      if (cmds.length) await redis(cmds);
+    }
+    if (cur === '0') break;
+  }
+}
+
+// 管理用：端末IDの無い古い記録（旧版で送られたもの）を全コースから削除する
+async function purgeLegacy() {
+  let cur = '0', removed = 0;
+  for (let n = 0; n < 50; n++) {
+    const [r] = await redis([['SCAN', cur, 'MATCH', 'rank:*', 'COUNT', 200]]);
+    cur = String(r[0]);
+    for (const key of r[1]) {
+      const [flat] = await redis([['ZRANGE', key, 0, -1]]);
+      const cmds = flat.filter((m) => !m.split('\t')[2]).map((m) => ['ZREM', key, m]);
+      if (cmds.length) { await redis(cmds); removed += cmds.length; }
+    }
+    if (cur === '0') break;
+  }
+  return removed;
+}
+
 const okCourse = (c) => typeof c === 'string' && /^[a-z]{2,20}_\d{1,5}$/.test(c);
 
 async function list(course) {
@@ -67,6 +98,17 @@ export default async function handler(req, res) {
       const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
       const name = cleanName(b.name);
       const pid = okPid(b.pid) ? b.pid : '';
+      if (b.action === 'purgeLegacy') {
+        const ak = process.env.ADMIN_KEY;
+        if (!ak || b.key !== ak) return res.status(403).json({ error: 'forbidden' });
+        return res.status(200).json({ removed: await purgeLegacy() });
+      }
+      if (b.action === 'reset') {
+        if (!pid) return res.status(400).json({ error: 'bad request' });
+        await resetAll(pid);
+        return res.status(200).json({ ok: true });
+      }
+      if (name === 'あなた') return res.status(400).json({ error: 'bad name' });
       if (b.action === 'rename') {
         if (!pid || !name) return res.status(400).json({ error: 'bad request' });
         await renameAll(pid, name);
