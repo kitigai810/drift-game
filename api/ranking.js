@@ -18,6 +18,30 @@ async function redis(cmds) {
   return (await r.json()).map((x) => x.result);
 }
 
+const okPid = (p) => typeof p === 'string' && /^[a-z0-9]{6,32}$/.test(p);
+const cleanName = (n) => String(n || '').replace(/[\u0000-\u001f\t]/g, '').trim().slice(0, 10);
+
+// 同じ pid の記録を全コースで新しい名前に付け替える
+async function renameAll(pid, name) {
+  let cur = '0';
+  for (let n = 0; n < 50; n++) {
+    const [r] = await redis([['SCAN', cur, 'MATCH', 'rank:*', 'COUNT', 200]]);
+    cur = String(r[0]);
+    for (const key of r[1]) {
+      const [flat] = await redis([['ZRANGE', key, 0, -1, 'WITHSCORES']]);
+      const cmds = [];
+      for (let i = 0; i < flat.length; i += 2) {
+        const [nm, car, p] = flat[i].split('\t');
+        if (p === pid && nm !== name) {
+          cmds.push(['ZREM', key, flat[i]], ['ZADD', key, 'LT', String(flat[i + 1]), name + '\t' + car + '\t' + pid]);
+        }
+      }
+      if (cmds.length) await redis(cmds);
+    }
+    if (cur === '0') break;
+  }
+}
+
 const okCourse = (c) => typeof c === 'string' && /^[a-z]{2,20}_\d{1,5}$/.test(c);
 
 async function list(course) {
@@ -41,16 +65,23 @@ export default async function handler(req, res) {
     }
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-      const name = String(b.name || '').replace(/[\u0000-\u001f\t]/g, '').trim().slice(0, 10);
+      const name = cleanName(b.name);
+      const pid = okPid(b.pid) ? b.pid : '';
+      if (b.action === 'rename') {
+        if (!pid || !name) return res.status(400).json({ error: 'bad request' });
+        await renameAll(pid, name);
+        return res.status(200).json({ ok: true });
+      }
       const time = Number(b.time);
       const car = Math.floor(Number(b.car));
       if (!okCourse(b.course) || !name || !(time >= 40 && time <= 3600) || !(car >= 0 && car <= 30)) {
         return res.status(400).json({ error: 'bad request' });
       }
       const key = 'rank:' + b.course;
+      if (pid) await renameAll(pid, name);
       // LT: 既存の自己ベストより速いときだけ更新
       await redis([
-        ['ZADD', key, 'LT', time.toFixed(2), name + '\t' + car],
+        ['ZADD', key, 'LT', time.toFixed(2), name + '\t' + car + (pid ? '\t' + pid : '')],
         ['ZREMRANGEBYRANK', key, KEEP, -1],
       ]);
       return res.status(200).json({ list: await list(b.course) });
