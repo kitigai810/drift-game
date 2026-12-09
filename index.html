@@ -1383,7 +1383,7 @@ function finishTut(){tutApply();$('tut').style.display='none';tutPending=false;g
  const tap=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();fn();});
  const gm=mk('gmSel','<h2>ゲーム開始</h2><p>ゲームの種類を選んでください</p><button id="gmVs" type="button"></button><button id="gmNg" type="button">🚧 ガードレールを消してゲームをSTART</button><button id="gmTut" type="button">📘 チュートリアルからスタート</button><button id="gmDir" type="button">⚡ チュートリアルなしでSTART</button><button id="gmCx" class="sub" type="button">戻る</button>');
  const bS=document.createElement('button');bS.id='bStart';bS.type='button';bS.textContent='▶ ゲーム開始';$('bSet').before(bS);
- tap(bS,()=>{vsLabel();$('gmVs').textContent=bVs.textContent;gm.style.display='grid';});
+ tap(bS,()=>{if(badN(CFG.pn)){askName();return;}vsLabel();$('gmVs').textContent=bVs.textContent;gm.style.display='grid';});
  const hide=()=>{gm.style.display='none';};
  tap($('gmCx'),hide);
  tap($('gmVs'),()=>{hide();go(1);});
@@ -1393,19 +1393,24 @@ function finishTut(){tutApply();$('tut').style.display='none';tutPending=false;g
  // 名前
  const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');
  if(!CFG.pid){CFG.pid=rid();saveCfg();}
+ const badN=v=>!v||v==='あなた';
  const cleanN=v=>(v||'').replace(/[\u0000-\u001f\t]/g,'').trim().slice(0,10);
  const syncIn=()=>{const pi=$('pnIn');if(pi)pi.value=CFG.pn||'あなた';};
- const renameAll=()=>{if(CFG.pn&&CFG.pnSet)fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'rename',pid:CFG.pid,name:CFG.pn})}).then(()=>{ONL=null;onFetch();}).catch(()=>{});};
+ const renameAll=()=>{if(!badN(CFG.pn)&&CFG.pnSet)fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'rename',pid:CFG.pid,name:CFG.pn})}).then(()=>{ONL=null;onFetch();}).catch(()=>{});};
  {const pi=$('pnIn');let tm;pi.addEventListener('input',()=>{CFG.pnSet=1;saveCfg();clearTimeout(tm);tm=setTimeout(renameAll,900);});}
- const nm=mk('nmAsk','<h2>ランキング名を決めよう</h2><p>世界ランキングに表示される名前です（10文字まで）。後からタイトルで変更でき、変更すると他のコースの記録の名前もまとめて変わります。</p><input id="nmIn" maxlength="10" placeholder="名前"><button id="nmOk" type="button">決定</button>');
- tap($('nmOk'),()=>{CFG.pn=cleanN($('nmIn').value)||'あなた';CFG.pnSet=1;saveCfg();syncIn();nm.style.display='none';});
- if(!CFG.pnSet){$('nmIn').value=CFG.pn&&CFG.pn!=='あなた'?CFG.pn:'';nm.style.display='grid';}
+ const nm=mk('nmAsk','<h2>ランキング名を決めよう</h2><p>世界ランキングに表示される名前です（10文字まで）。後からタイトルで変更でき、変更すると他のコースの記録の名前もまとめて変わります。本名は使わないでください。「あなた」は使えません。</p><p id="nmErr" style="color:#ff8a8a"></p><input id="nmIn" maxlength="10" placeholder="名前"><button id="nmOk" type="button">決定</button>');
+ tap($('nmOk'),()=>{const v=cleanN($('nmIn').value);if(badN(v)){$('nmErr').textContent='「あなた」以外の名前を入力してください（本名は避けてください）';return;}CFG.pn=v;CFG.pnSet=1;saveCfg();syncIn();nm.style.display='none';});
+ const askName=()=>{$('nmIn').value=badN(CFG.pn)?'':CFG.pn;$('nmErr').textContent='';nm.style.display='grid';};
+ if(!CFG.pnSet||badN(CFG.pn))askName();
+ // 自分のオンライン記録リセット
+ const rb=document.createElement('button');rb.id='resetOn';rb.type='button';rb.textContent='🗑 自分のオンライン記録をリセット';rb.style.cssText='margin-top:5px;padding:8px 12px;border:0;border-radius:8px;background:#47272a;color:#fff;font:700 13px Noto Sans JP,sans-serif;cursor:pointer';$('bSet').after(rb);
+ tap(rb,async()=>{if(!confirm('この端末で送ったオンラインランキングの記録をすべて削除します。元に戻せません。よろしいですか？'))return;try{const r=await fetch('/api/ranking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reset',pid:CFG.pid})});if(!r.ok)throw 0;ONL=null;onFetch();toast('🗑 オンライン記録をリセットしました');}catch(e){toast('リセットに失敗しました');}});
  // ランキング送信確認
- const rp=mk('rkAsk','<h2>世界ランキングに送る？</h2><p id="rpT"></p><input id="rpIn" maxlength="10" placeholder="名前"><p>名前を変えると、他のコースの記録の名前もまとめて変わります。</p><button id="rpSend" type="button">送信する</button><button id="rpNo" class="sub" type="button">送らない</button>');
+ const rp=mk('rkAsk','<h2>世界ランキングに送る？</h2><p id="rpT"></p><input id="rpIn" maxlength="10" placeholder="名前"><p>本名は使わないでください。名前を変えると、他のコースの記録の名前もまとめて変わります。</p><p id="rpErr" style="color:#ff8a8a"></p><button id="rpSend" type="button">送信する</button><button id="rpNo" class="sub" type="button">送らない</button>');
  let rpTime=0;
- window.askPost=(win,t)=>{if(!win||CFG.vs||NG)return;rpTime=t;$('rpT').textContent='タイム '+fmtT(t)+'（'+(STN[STAGE]||STAGE)+'）';$('rpIn').value=CFG.pn||'あなた';setTimeout(()=>{rp.style.display='grid';},500);};
+ window.askPost=(win,t)=>{if(!win||CFG.vs||NG)return;rpTime=t;$('rpT').textContent='タイム '+fmtT(t)+'（'+(STN[STAGE]||STAGE)+'）';$('rpIn').value=badN(CFG.pn)?'':CFG.pn;setTimeout(()=>{rp.style.display='grid';},500);};
  tap($('rpNo'),()=>{rp.style.display='none';});
- tap($('rpSend'),()=>{CFG.pn=cleanN($('rpIn').value)||'あなた';CFG.pnSet=1;saveCfg();syncIn();rp.style.display='none';postOnline(true,rpTime);});
+ tap($('rpSend'),()=>{const v=cleanN($('rpIn').value);if(badN(v)){$('rpErr').textContent='「あなた」以外の名前にしてください';return;}$('rpErr').textContent='';CFG.pn=v;CFG.pnSet=1;saveCfg();syncIn();rp.style.display='none';postOnline(true,rpTime);});
 })();
 $('repairClose').addEventListener('pointerdown',()=>{$('repairAlert').style.display='none';});$('repairGo').addEventListener('pointerdown',()=>{$('repairAlert').style.display='none';grE.style.display='flex';grRender();});
 const resetBtn=document.createElement('button');resetBtn.id='resetData';resetBtn.type='button';resetBtn.textContent='🗑 データリセット';$('bSet').after(resetBtn);resetBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(confirm('保存データ、記録、設定をすべてリセットします。よろしいですか？')){['mr_save_v1','mr4Cfg','mr3Best','mr_rankall_v1'].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>/^mr[456]G_|^mr5Rk_/.test(k)).forEach(k=>localStorage.removeItem(k));location.hash='s=mountain&seed=0&f=auto';location.reload();}});
